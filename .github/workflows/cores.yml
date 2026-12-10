@@ -48,7 +48,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            wget curl gpg p7zip-full binutils-mips-linux-gnu build-essential \
+            ca-certificates wget curl gpg p7zip-full binutils-mips-linux-gnu build-essential \
             pkgconf python3 git zip libsdl2-dev jq openssl tar
 
       - name: Checkout
