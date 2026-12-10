@@ -26,7 +26,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/EmulatorJS/build.git core-build
           FILTER="$FILTER" jq -n -c --slurpfile c core-build/cores.json \
-            '[$c[0][] | select(.name != "bluemsx") | select((env.FILTER == "") or (.name | test(env.FILTER))) | .name]' \
+            '[$c[0][] | select((env.FILTER == "") or (.name | test(env.FILTER))) | .name]' \
             > cores.json
           cat cores.json
           echo "cores=$(cat cores.json)" >> "$GITHUB_OUTPUT"
