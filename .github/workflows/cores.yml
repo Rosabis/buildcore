@@ -36,38 +36,24 @@ jobs:
     needs: list-cores
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    container: debian:latest
+    # 上游 build_env.sh 锁定的 emsdk 版本为 3.1.74，官方镜像有对应 tag
+    container: emscripten/emsdk:3.1.74
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(github.event.inputs.max-parallel) }}
       matrix:
         core: ${{ fromJSON(needs.list-cores.outputs.cores) }}
     steps:
-      # 与上游 .devcontainer/Dockerfile 相同的工具链（含 binutils-mips，部分内核需要）
+      # 补齐上游 Dockerfile 中镜像缺失的工具（含部分内核需要的 binutils-mips）
       - name: Install tools
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates wget curl gpg p7zip-full binutils-mips-linux-gnu build-essential \
-            pkgconf python3 git zip libsdl2-dev jq openssl tar
+            ca-certificates git p7zip-full jq openssl zip tar \
+            binutils-mips-linux-gnu
 
       - name: Checkout
         uses: actions/checkout@v4
-
-      # 上游 build_env.sh 锁定的版本是 emsdk 3.1.74；latest 会链接失败
-      - name: Cache emsdk
-        uses: actions/cache@v4
-        with:
-          path: /opt/emsdk
-          key: emsdk-3.1.74-debian
-
-      - name: Setup emsdk 3.1.74
-        run: |
-          if [ ! -d /opt/emsdk ]; then
-            git clone https://github.com/emscripten-core/emsdk.git /opt/emsdk
-            /opt/emsdk/emsdk install 3.1.74
-            /opt/emsdk/emsdk activate 3.1.74
-          fi
 
       # 1. Secret 取密 + 解压
       - name: Decrypt payload
@@ -78,11 +64,9 @@ jobs:
           tar xzf payload.tar.gz
           chmod +x payload/*.sh
 
-      # 2. 运行（克隆内核编译脚本 -> 改名 minimumZMUVersion -> 编译该内核）
+      # 2. 运行（镜像已内置并激活 emsdk 3.1.74，emmake 直接可用）
       - name: Build ${{ matrix.core }}
-        run: |
-          . /opt/emsdk/emsdk_env.sh
-          ./payload/build-core.sh "${{ matrix.core }}"
+        run: ./payload/build-core.sh "${{ matrix.core }}"
 
       # 3. 删除解压出的明文文件
       - name: Cleanup plaintext
