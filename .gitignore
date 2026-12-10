@@ -1,0 +1,11 @@
+# Plaintext build payload - only the encrypted scripts.enc is committed
+payload/
+payload.tar.gz
+scripts.tar.gz
+
+# Build outputs
+dist/
+emulatorjs/
+core-build/
+emulatorjs-src/
+node_modules/

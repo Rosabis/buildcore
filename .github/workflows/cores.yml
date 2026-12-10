@@ -1,0 +1,50 @@
+name: Build ZixingEmu wasm cores
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: "Core to build (empty = list cores)"
+        required: false
+        default: "nes"
+
+jobs:
+  build-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    container: emscripten/emsdk:latest
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git p7zip-full openssl
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 1. Secret 取密 + 解压
+      - name: Decrypt payload
+        env:
+          ZPW: ${{ secrets.REBRAND_PASSWORD }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in scripts.enc -out payload.tar.gz -pass env:ZPW
+          tar xzf payload.tar.gz
+          chmod +x payload/*.sh
+
+      # 2. 运行（克隆内核编译脚本 -> 改名 minimumZMUVersion -> 编译）
+      - name: Run build
+        run: ./payload/build-core.sh "${{ github.event.inputs.core }}"
+
+      # 3. 删除解压出的明文文件
+      - name: Cleanup plaintext
+        if: always()
+        run: rm -rf payload payload.tar.gz
+
+      # 4. 上传产物
+      - name: Upload artifact
+        if: github.event.inputs.core != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: zixingemu-core-${{ github.event.inputs.core }}
+          path: core-build/output/
+          retention-days: 14
