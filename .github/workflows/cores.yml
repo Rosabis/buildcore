@@ -3,16 +3,45 @@ name: Build ZixingEmu wasm cores
 on:
   workflow_dispatch:
     inputs:
-      core:
-        description: "Core to build (empty = list cores)"
+      filter:
+        description: "Regex to filter core names (empty = all 53 cores)"
         required: false
-        default: "nes"
+        default: ""
+      max-parallel:
+        description: "Max concurrent build jobs"
+        required: false
+        default: "10"
 
 jobs:
+  # Job 1: read the upstream core list and turn it into a matrix
+  list-cores:
+    runs-on: ubuntu-latest
+    outputs:
+      cores: ${{ steps.list.outputs.cores }}
+    steps:
+      - name: Get core list
+        id: list
+        env:
+          FILTER: ${{ github.event.inputs.filter }}
+        run: |
+          git clone --depth 1 https://github.com/EmulatorJS/build.git core-build
+          FILTER="$FILTER" jq -n --slurpfile c core-build/cores.json \
+            '[$c[0][] | select((env.FILTER == "") or (.name | test(env.FILTER))) | .name]' \
+            > cores.json
+          cat cores.json
+          echo "cores=$(cat cores.json)" >> "$GITHUB_OUTPUT"
+
+  # Job 2..N: one parallel job per core
   build-core:
+    needs: list-cores
     runs-on: ubuntu-latest
     timeout-minutes: 350
     container: emscripten/emsdk:latest
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(github.event.inputs.max-parallel) }}
+      matrix:
+        core: ${{ fromJSON(needs.list-cores.outputs.cores) }}
     steps:
       - name: Install tools
         run: |
@@ -31,20 +60,19 @@ jobs:
           tar xzf payload.tar.gz
           chmod +x payload/*.sh
 
-      # 2. 运行（克隆内核编译脚本 -> 改名 minimumZMUVersion -> 编译）
-      - name: Run build
-        run: ./payload/build-core.sh "${{ github.event.inputs.core }}"
+      # 2. 运行（克隆内核编译脚本 -> 改名 minimumZMUVersion -> 编译该内核）
+      - name: Build ${{ matrix.core }}
+        run: ./payload/build-core.sh "${{ matrix.core }}"
 
       # 3. 删除解压出的明文文件
       - name: Cleanup plaintext
         if: always()
         run: rm -rf payload payload.tar.gz
 
-      # 4. 上传产物
+      # 4. 上传该内核的产物
       - name: Upload artifact
-        if: github.event.inputs.core != ''
         uses: actions/upload-artifact@v4
         with:
-          name: zixingemu-core-${{ github.event.inputs.core }}
+          name: zixingemu-core-${{ matrix.core }}
           path: core-build/output/
           retention-days: 14
