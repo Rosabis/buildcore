@@ -46,7 +46,7 @@ jobs:
       - name: Install tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git p7zip-full openssl
+          apt-get install -y --no-install-recommends git p7zip-full openssl jq
 
       - name: Checkout
         uses: actions/checkout@v4
