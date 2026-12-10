@@ -5,6 +5,12 @@ on:
   schedule:
     # every Monday 04:00 UTC - pull latest upstream automatically
     - cron: "0 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      # 只在加密包或本工作流变化时才触发，避免无意义构建
+      - "scripts.enc"
+      - ".github/workflows/frontend.yml"
 
 jobs:
   build:
