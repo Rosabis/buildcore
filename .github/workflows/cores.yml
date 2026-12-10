@@ -26,7 +26,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/EmulatorJS/build.git core-build
           FILTER="$FILTER" jq -n -c --slurpfile c core-build/cores.json \
-            '[$c[0][] | select((env.FILTER == "") or (.name | test(env.FILTER))) | .name]' \
+            '[$c[0][] | select(.name != "bluemsx") | select((env.FILTER == "") or (.name | test(env.FILTER))) | .name]' \
             > cores.json
           cat cores.json
           echo "cores=$(cat cores.json)" >> "$GITHUB_OUTPUT"
@@ -50,7 +50,11 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             ca-certificates git p7zip-full jq openssl zip tar \
-            binutils-mips-linux-gnu
+            binutils-mips-linux-gnu zlib1g-dev python3-pip
+          # azahar 需要 cmake >= 3.25，镜像自带的 3.22 太旧；装 3.x 最新版
+          # （不能装 4.x，会让声明旧版 cmake_minimum_required 的其他内核报错）
+          pip3 install --no-cache-dir "cmake<4"
+          cmake --version
 
       - name: Checkout
         uses: actions/checkout@v4
