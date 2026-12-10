@@ -81,7 +81,7 @@ jobs:
       # 2. 运行（克隆内核编译脚本 -> 改名 minimumZMUVersion -> 编译该内核）
       - name: Build ${{ matrix.core }}
         run: |
-          source /opt/emsdk/emsdk_env.sh
+          . /opt/emsdk/emsdk_env.sh
           ./payload/build-core.sh "${{ matrix.core }}"
 
       # 3. 删除解压出的明文文件
